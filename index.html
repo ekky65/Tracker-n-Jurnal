@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Ultimate Workspace - Pomodoro with Repeating Long Beep</title>
+    <style>
+        * { box-sizing: border-box; }
+        :root {
+            --bg-color: #f7f7f5;
+            --card-bg: #ffffff;
+            --text-main: #1e1e2a;
+            --border-color: #e9e9e7;
+            --accent-color: #3b82f6;
+            --danger-color: #ef4444;
+            --success-color: #10b981;
+            --gold-color: #f59e0b;
+            --mood-drained: #607d8b;
+            --mood-tired: #9c27b0;
+            --mood-okay: #ff9800;
+            --mood-good: #4caf50;
+            --mood-energized: #ffeb3b;
+        }
+        body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg-color); color: var(--text-main); margin: 0; padding: 0; line-height: 1.5; }
+        nav { background: #fff; border-bottom: 1px solid var(--border-color); display: flex; justify-content: center; gap: 20px; padding: 12px 0; position: sticky; top: 0; z-index: 1000; flex-wrap: wrap; }
+        .nav-link { cursor: pointer; padding: 8px 20px; border-radius: 40px; font-weight: 600; color: #555; transition: 0.2s; font-size: 14px; }
+        .nav-link.active { background: var(--accent-color); color: white; }
+        .container { display: none; max-width: 1500px; margin: 25px auto; padding: 0 25px; }
+        .container.active { display: block; }
+        .grid-3 { display: grid; grid-template-columns: 300px 1fr 340px; gap: 24px; }
+        .card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 24px; padding: 20px; margin-bottom: 24px; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
+        h2 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .clock-display { font-size: 2.4rem; font-weight: 800; margin: 0; letter-spacing: -1px; }
+        .date-display { font-size: 0.9rem; color: #6b7280; margin-bottom: 16px; }
+        .mood-container { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+        .mood-btn { flex: 1; border: 1px solid #e5e7eb; background: white; padding: 8px 4px; border-radius: 16px; cursor: pointer; transition: 0.2s; text-align: center; font-size: 12px; font-weight: 500; }
+        .mood-btn.active[data-mood="Drained"] { background: var(--mood-drained); color: white; border-color: var(--mood-drained); }
+        .mood-btn.active[data-mood="Tired"] { background: var(--mood-tired); color: white; border-color: var(--mood-tired); }
+        .mood-btn.active[data-mood="Okay"] { background: var(--mood-okay); color: white; border-color: var(--mood-okay); }
+        .mood-btn.active[data-mood="Good"] { background: var(--mood-good); color: white; border-color: var(--mood-good); }
+        .mood-btn.active[data-mood="Energized"] { background: var(--mood-energized); color: #333; border-color: var(--mood-energized); }
+        .mood-warning { border: 2px solid var(--danger-color) !important; background: #fff5f5 !important; }
+        .task-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f3f4f6; }
+        .task-item.done { opacity: 0.7; background: #fafafa; border-radius: 12px; padding-left: 8px; }
+        .task-item.done .task-text { text-decoration: line-through; color: #9ca3af; }
+        .task-item.overdue { background: #fff0f0; border-left: 4px solid #ef4444; padding-left: 12px; border-radius: 12px; margin: 6px 0; }
+        .priority-badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+        .priority-high { background: #fee2e2; color: #b91c1c; }
+        .priority-med { background: #fff3e3; color: #b45309; }
+        .priority-low { background: #e0f2fe; color: #075985; }
+        .tag-badge { background: #f1f5f9; padding: 2px 8px; border-radius: 20px; font-size: 10px; color: #334155; }
+        button { cursor: pointer; border-radius: 40px; border: none; padding: 8px 16px; font-weight: 500; font-size: 13px; transition: 0.2s; }
+        .btn-main { background: var(--accent-color); color: white; }
+        .btn-outline { background: #f1f5f9; color: #334155; }
+        .btn-sm { padding: 5px 12px; font-size: 12px; }
+        .progress-container { background: #e5e7eb; border-radius: 20px; height: 10px; overflow: hidden; margin: 10px 0; }
+        #progress-bar { height: 100%; background: var(--success-color); width: 0%; transition: width 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1); }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 16px; }
+        .cal-day { background: #f9fafb; border-radius: 12px; padding: 8px 4px; text-align: center; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid transparent; }
+        .cal-day.today { background: var(--accent-color); color: white; }
+        .cal-day.has-task { border-color: var(--success-color); background: #ecfdf5; }
+        .cal-day.overdue-day { border-color: var(--danger-color); background: #ffe5e5; color: #b91c1c; }
+        .summary-stats { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+        .stat-card { background: #f8fafc; border-radius: 20px; padding: 12px; text-align: center; flex: 1; min-width: 70px; }
+        .badge { background: #fef9c3; color: #854d0e; padding: 4px 12px; border-radius: 40px; font-size: 11px; font-weight: bold; display: inline-block; margin: 4px; }
+        .reminder-banner { background: #ffedd5; border-left: 5px solid var(--gold-color); padding: 10px 16px; border-radius: 16px; margin-bottom: 16px; font-size: 13px; }
+        .overdue-banner { background: #fee2e2; border-left-color: #ef4444; }
+        .archive-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); }
+        .month-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .month-nav button { background: #f1f5f9; padding: 6px 16px; font-size: 14px; }
+        #current-month-year { font-weight: 700; font-size: 1.1rem; }
+        .timer-selector { display: flex; gap: 6px; margin-bottom: 12px; justify-content: center; flex-wrap: wrap; }
+        .dur-btn { background: #f1f5f9; padding: 4px 12px; font-size: 12px; border-radius: 40px; }
+        .dur-btn.active-dur { background: var(--accent-color); color: white; }
+    </style>
+</head>
+<body>
+<nav>
+    <div class="nav-link active" onclick="showPage('dashboard', this)">🏠 Dashboard</div>
+    <div class="nav-link" onclick="showPage('calendar-page', this)">📅 Kalender & Arsip</div>
+</nav>
+
+<div id="dashboard" class="container active">
+    <div class="grid-3">
+        <div>
+            <div class="card"><p id="real-date" class="date-display"></p><h1 id="real-clock" class="clock-display"></h1></div>
+            <div class="card" id="mood-card">
+                <h2>🧠 Mood Tracker</h2>
+                <div class="mood-container" id="mood-buttons"></div>
+                <div id="mood-warning-text" style="font-size: 12px; margin-top: 8px; color: #dc2626;"></div>
+            </div>
+            <div class="card"><h2>💧 Hidrasi</h2><div id="water-display" style="font-size: 1.6rem;"></div><button class="btn-main" onclick="changeWater(1)">+1 Gelas</button><button class="btn-outline" onclick="changeWater(-99)">Reset</button></div>
+            <div class="card"><h2>🏆 Pencapaian</h2><div id="badge-list"></div></div>
+            <div class="card">
+                <h2>⏱️ Pomodoro Timer</h2>
+                <div class="timer-selector">
+                    <button class="dur-btn" data-minutes="15">15 mnt</button>
+                    <button class="dur-btn active-dur" data-minutes="30">30 mnt</button>
+                    <button class="dur-btn" data-minutes="45">45 mnt</button>
+                    <button class="dur-btn" data-minutes="60">1 jam</button>
+                </div>
+                <div id="timer-val" style="font-size: 2.2rem;font-weight:800; text-align:center;">30:00</div>
+                <div style="display:flex; gap:8px; justify-content:center; margin-top:8px;">
+                    <button class="btn-main" id="timer-btn">Start</button>
+                    <button class="btn-outline" id="reset-timer-btn">Reset</button>
+                </div>
+            </div>
+        </div>
+        <div>
+            <div class="card">
+                <h2>✅ Smart Checklist</h2>
+                <div class="progress-container"><div id="progress-bar"></div><div id="prog-text" style="text-align:right;font-size:12px;margin-top:4px">0%</div></div>
+                <div style="display:flex; gap:8px; margin:16px 0; flex-wrap:wrap;">
+                    <input type="text" id="task-text" placeholder="Nama tugas..." style="flex:2; padding:10px; border-radius:40px; border:1px solid #ddd;">
+                    <select id="task-priority" style="border-radius:40px; padding:8px;"><option value="High">🔴 High</option><option value="Medium">🟠 Medium</option><option value="Low">🟢 Low</option></select>
+                    <select id="task-category" style="border-radius:40px; padding:8px;"><option value="Admin">📂 Admin</option><option value="Meeting">🎤 Meeting</option><option value="Creative">🎨 Creative</option></select>
+                    <input type="date" id="task-deadline" style="border-radius:40px; padding:8px;">
+                    <button class="btn-main" onclick="addSmartTask()">+</button>
+                </div>
+                <div id="task-list-container"></div>
+                <div style="display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;"><button class="btn-outline btn-sm" onclick="clearDoneTasks()">🧹 Hapus Selesai</button><button class="btn-outline btn-sm" onclick="exportDailyTasks()">📤 Export</button><button class="btn-outline btn-sm" onclick="document.getElementById('import-task-input').click()">📥 Import</button><input type="file" id="import-task-input" style="display:none" accept=".json" onchange="importTasks(event)"></div>
+            </div>
+            <div class="card"><h2>📦 End of Day & Refleksi</h2><textarea id="reflection" rows="2" placeholder="Refleksi hari ini..." style="width:100%; border-radius:20px;"></textarea><button class="btn-main" style="margin-top:10px" onclick="archiveDay()">✨ Arsipkan Hari & Reset</button></div>
+        </div>
+        <div>
+            <div class="card"><h2>⏰ Deadline & Reminder</h2><div id="reminder-area"></div><div id="overdue-area"></div></div>
+            <div class="card"><h2>📒 Catatan Pribadi</h2><textarea id="notes" rows="5" style="width:100%; border-radius:20px; padding:12px; border:1px solid #e5e7eb;"></textarea></div>            
+            <div class="card"><h2>📊 Daily Summary</h2><div id="daily-summary" class="summary-stats"></div></div>
+            <div class="card"><h2>🎮 Gamifikasi</h2><div id="gamification-area"></div></div>
+        </div>
+    </div>
+</div>
+
+<div id="calendar-page" class="container">
+    <div class="card">
+        <h2>📆 Kalender Aktivitas</h2>
+        <div class="month-nav">
+            <button class="btn-outline btn-sm" id="prev-month">◀ Bulan Sebelumnya</button>
+            <span id="current-month-year"></span>
+            <button class="btn-outline btn-sm" id="next-month">Bulan Berikutnya ▶</button>
+        </div>
+        <div id="calendar-view"></div>
+        <div id="selected-date-tasks" style="margin-top:20px"></div>
+    </div>
+    <div class="card"><h2>📁 Arsip Harian Lengkap</h2><input type="text" id="search-archive" placeholder="Cari arsip..." style="width:100%;padding:12px;border-radius:40px;margin-bottom:16px;" oninput="renderArchives()"><div id="full-archive-list" class="archive-grid"></div></div>
+    <div class="card"><div style="display:flex; gap:12px; justify-content:flex-end;"><button class="btn-outline btn-sm" onclick="exportFullData()">💾 Backup Penuh</button><button class="btn-outline btn-sm" onclick="document.getElementById('restore-full').click()">📂 Restore</button><input type="file" id="restore-full" style="display:none" onchange="restoreFullData(event)"></div></div>
+</div>
+
+<script>
+    // STATE
+    let state = JSON.parse(localStorage.getItem('ultimate_smart_v9')) || {
+        tasks: [], archives: [], water: 0, notes: "", currentMood: ""
+    };
+    
+    let calendarYear = new Date().getFullYear();
+    let calendarMonth = new Date().getMonth();
+    
+    // Pomodoro variables
+    let currentMinutes = 30;
+    let timeLeft = currentMinutes * 60;
+    let timerId = null;
+    let beepInterval = null;      // untuk looping beep
+    let currentAudioContext = null;
+    
+    // ========== FUNGSI ALARM: BUNYI PANJANG BERULANG (BEEP PANJANG SETIAP 2 DETIK) ==========
+    function playLongBeep() {
+        try {
+            // Hentikan audio context sebelumnya jika ada
+            if (currentAudioContext) {
+                try { currentAudioContext.close(); } catch(e) {}
+                currentAudioContext = null;
+            }
+            
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            currentAudioContext = audioCtx;
+            
+            // Fungsi untuk memainkan satu beep panjang (1.5 detik)
+            const playSingleBeep = () => {
+                if (!currentAudioContext || currentAudioContext.state === 'closed') return;
+                try {
+                    const oscillator = currentAudioContext.createOscillator();
+                    const gainNode = currentAudioContext.createGain();
+                    oscillator.connect(gainNode);
+                    gainNode.connect(currentAudioContext.destination);
+                    oscillator.frequency.value = 880; // nada tinggi
+                    gainNode.gain.value = 0.4;
+                    oscillator.start();
+                    gainNode.gain.exponentialRampToValueAtTime(0.00001, currentAudioContext.currentTime + 1.5);
+                    oscillator.stop(currentAudioContext.currentTime + 1.5);
+                } catch(e) { console.log("Beep error", e); }
+            };
+            
+            // Resume audio context jika suspended
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            
+            // Mainkan beep pertama
+            playSingleBeep();
+            
+            // Hentikan interval lama jika ada
+            if (beepInterval) clearInterval(beepInterval);
+            
+            // Set interval untuk mengulang beep setiap 2 detik (bunyi panjang berulang terus)
+            beepInterval = setInterval(() => {
+                if (currentAudioContext && currentAudioContext.state !== 'closed') {
+                    try {
+                        const oscillator = currentAudioContext.createOscillator();
+                        const gainNode = currentAudioContext.createGain();
+                        oscillator.connect(gainNode);
+                        gainNode.connect(currentAudioContext.destination);
+                        oscillator.frequency.value = 880;
+                        gainNode.gain.value = 0.4;
+                        oscillator.start();
+                        gainNode.gain.exponentialRampToValueAtTime(0.00001, currentAudioContext.currentTime + 1.5);
+                        oscillator.stop(currentAudioContext.currentTime + 1.5);
+                    } catch(e) {}
+                }
+            }, 2000);
+            
+        } catch(e) {
+            console.log("Audio not supported", e);
+        }
+    }
+    
+    // Fungsi untuk menghentikan semua alarm (panggil saat user klik OK atau reset)
+    function stopAllAlarms() {
+        if (beepInterval) {
+            clearInterval(beepInterval);
+            beepInterval = null;
+        }
+        if (currentAudioContext) {
+            try { currentAudioContext.close(); } catch(e) {}
+            currentAudioContext = null;
+        }
+    }
+    // ========== END OF ALARM FUNCTIONS ==========
+    
+    function save() { localStorage.setItem('ultimate_smart_v9', JSON.stringify(state)); renderAll(); }
+    
+    function getOverdueTasks() {
+        const today = new Date().toISOString().slice(0,10);
+        return state.tasks.filter(t => !t.done && t.deadline && t.deadline < today);
+    }
+    
+    function applyMoodOverdueWarning() {
+        const moodCard = document.getElementById('mood-card');
+        const warningDiv = document.getElementById('mood-warning-text');
+        if (getOverdueTasks().length > 0) {
+            moodCard.classList.add('mood-warning');
+            warningDiv.innerHTML = `⚠️ ${getOverdueTasks().length} tugas melewati deadline! Selesaikan segera.`;
+        } else {
+            moodCard.classList.remove('mood-warning');
+            warningDiv.innerHTML = '';
+        }
+    }
+    
+    function renderAll() { 
+        renderTasks(); renderMood(); renderBadges(); renderWater(); 
+        renderRemindersAndOverdue(); renderDailySummary(); renderCalendar(); 
+        renderArchives(); updateProgressBar(); 
+        document.getElementById('notes').value = state.notes;
+        applyMoodOverdueWarning(); 
+    }
+    
+    function updateProgressBar() { 
+        let total = state.tasks.length, done = state.tasks.filter(t=>t.done).length, percent = total? Math.round((done/total)*100):0; 
+        document.getElementById('progress-bar').style.width = percent+'%'; 
+        document.getElementById('prog-text').innerHTML = `${percent}% (${done}/${total})`; 
+        if(total > 0 && done === total) {
+            let gameArea = document.getElementById('gamification-area');
+            if(gameArea && !gameArea.innerHTML.includes('PERFECT DAY')) {
+                gameArea.innerHTML = '<span class="badge">🏆 PERFECT DAY! 🏆</span>';
+                setTimeout(()=>{ if(gameArea && gameArea.innerHTML.includes('PERFECT DAY')) gameArea.innerHTML = ''; }, 4000);
+            }
+        }
+    }
+    
+    function renderTasks() {
+        let container = document.getElementById('task-list-container'); if(!container) return;
+        if(state.tasks.length===0) { container.innerHTML = '<div style="padding:16px;text-align:center;color:gray;">✨ Belum ada tugas.</div>'; return; }
+        const today = new Date().toISOString().slice(0,10);
+        container.innerHTML = state.tasks.map(t => {
+            let isOverdue = (!t.done && t.deadline && t.deadline < today);
+            return `<div class="task-item ${t.done ? 'done' : ''} ${isOverdue ? 'overdue' : ''}">
+                <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})">
+                <div style="flex:1"><span class="task-text">${escapeHtml(t.text)}</span> 
+                <span class="priority-badge priority-${t.priority?.toLowerCase()}">${t.priority || 'Medium'}</span>
+                <span class="tag-badge">${t.category || 'Umum'}</span>
+                ${t.deadline ? `<span style="font-size:10px; color:${isOverdue?'#dc2626':'#6b7280'};">📅 ${t.deadline}${isOverdue?' (LEWAT)':''}</span>` : ''}
+                </div>
+                <button onclick="deleteTask(${t.id})" style="background:none;color:#aaa;">✕</button>
+            </div>`;
+        }).join('');
+    }
+    
+    function addSmartTask() {
+        let text = document.getElementById('task-text').value.trim();
+        if(!text) return alert("Isi nama tugas");
+        state.tasks.push({ id: Date.now(), text, priority: document.getElementById('task-priority').value, category: document.getElementById('task-category').value, deadline: document.getElementById('task-deadline').value, done: false });
+        document.getElementById('task-text').value = ''; document.getElementById('task-deadline').value = '';
+        save();
+    }
+    window.toggleTask = function(id) { 
+        let task = state.tasks.find(t=>t.id===id); 
+        if(task) { task.done = !task.done; save(); } 
+    };
+    function deleteTask(id) { state.tasks = state.tasks.filter(t=>t.id !== id); save(); }
+    function clearDoneTasks() { state.tasks = state.tasks.filter(t=>!t.done); save(); }
+    
+    function renderRemindersAndOverdue() {
+        let today = new Date().toISOString().slice(0,10);
+        let nearTasks = state.tasks.filter(t=>!t.done && t.deadline === today);
+        let overdueTasks = getOverdueTasks();
+        document.getElementById('reminder-area').innerHTML = nearTasks.length ? `<div class="reminder-banner">⚠️ ${nearTasks.length} tugas deadline HARI INI: ${nearTasks.map(t=>t.text).join(', ')}</div>` : '<div style="color:green;">✅ Tidak ada deadline hari ini</div>';
+        document.getElementById('overdue-area').innerHTML = overdueTasks.length ? `<div class="reminder-banner overdue-banner">❗ ${overdueTasks.length} tugas MELEWATI DEADLINE: ${overdueTasks.map(t=>t.text).join(', ')}</div>` : '<div style="color:green;">🎉 Tidak ada tugas overdue</div>';
+    }
+    
+    function renderDailySummary() { 
+        let total = state.tasks.length, done = state.tasks.filter(t=>t.done).length, overdueCount = getOverdueTasks().length;
+        document.getElementById('daily-summary').innerHTML = `<div class="stat-card">📋 Total: ${total}</div><div class="stat-card">✅ Selesai: ${done}</div><div class="stat-card">💧 Air: ${state.water}</div><div class="stat-card">⏰ Overdue: ${overdueCount}</div>`; 
+    }
+    
+    function renderMood() { 
+        let container = document.getElementById('mood-buttons'); 
+        let moods = ['Drained','Tired','Okay','Good','Energized']; 
+        container.innerHTML = moods.map(m => `<button class="mood-btn ${state.currentMood === m ? 'active' : ''}" data-mood="${m}" onclick="setMood('${m}')">${m}</button>`).join(''); 
+    }
+    window.setMood = function(m) { 
+        state.currentMood = m; 
+        save(); 
+        renderMood(); 
+        applyMoodOverdueWarning(); 
+    };
+    
+    function changeWater(n) { if(n===-99) state.water=0; else state.water = Math.max(0, state.water + n); save(); }
+    function renderWater() { document.getElementById('water-display').innerHTML = '💧'.repeat(Math.min(state.water,12)) + (state.water>12?' +'+state.water:''); }
+    
+    function renderBadges() { 
+        let badges = []; 
+        let allTasksDone = state.tasks.length > 0 && state.tasks.every(t => t.done === true);
+        let hasAnyOverdue = getOverdueTasks().length > 0;
+        let noOverdueAtAll = !hasAnyOverdue;
+        
+        if(allTasksDone) {
+            badges.push('👑 Perfect Day Champion');
+            if(noOverdueAtAll) badges.push('🏅 Sempurna & Tepat Waktu');
+        } else {
+            if(noOverdueAtAll && state.tasks.length > 0) badges.push('✅ Tepat Waktu (No Overdue)');
+        }
+        if(state.water >= 8) badges.push('💧 Hydro Master');
+        if(state.currentMood === 'Energized') badges.push('⚡ Energized Spirit');
+        document.getElementById('badge-list').innerHTML = badges.map(b=>`<span class="badge">${b}</span>`).join('') || '<span style="font-size:12px;">✨ Selesaikan semua tugas untuk mendapat lencana</span>';
+    }
+    
+    // KALENDER
+    function renderCalendar() {
+        const year = calendarYear, month = calendarMonth;
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month+1, 0).getDate();
+        const todayStr = new Date().toISOString().slice(0,10);
+        let html = `<div class="calendar-grid">`;
+        const weekdays = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+        weekdays.forEach(d => html += `<div style="font-weight:bold; text-align:center;">${d}</div>`);
+        let startOffset = firstDay === 0 ? 6 : firstDay - 1;
+        for(let i=0;i<startOffset;i++) html += `<div></div>`;
+        for(let d=1; d<=daysInMonth; d++) {
+            let dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+            let hasTask = state.tasks.some(t => t.deadline === dateStr);
+            let isToday = (todayStr === dateStr);
+            let hasOverdue = state.tasks.some(t => !t.done && t.deadline === dateStr && dateStr < todayStr);
+            let dayClass = '';
+            if(isToday) dayClass = 'today';
+            else if(hasOverdue) dayClass = 'overdue-day';
+            else if(hasTask) dayClass = 'has-task';
+            html += `<div class="cal-day ${dayClass}" onclick="selectDate('${dateStr}')">${d}</div>`;
+        }
+        html += `</div>`;
+        document.getElementById('calendar-view').innerHTML = html;
+        document.getElementById('current-month-year').innerText = new Date(year, month).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    }
+    
+    window.selectDate = function(dateStr) {
+        let tasksOnDate = state.tasks.filter(t => t.deadline === dateStr);
+        let html = `<h3>📌 Tugas deadline ${dateStr}</h3>`;
+        if(tasksOnDate.length === 0) html += `<p>Tidak ada tugas.</p>`;
+        else tasksOnDate.forEach(t => html += `<div class="task-item" style="padding:8px; border-radius:12px;">${t.text} (${t.priority}) ${t.done ? '✅ Selesai' : '⏳ Belum'}</div>`);
+        document.getElementById('selected-date-tasks').innerHTML = html;
+    };
+    
+    function changeMonth(delta) {
+        let newDate = new Date(calendarYear, calendarMonth + delta, 1);
+        calendarYear = newDate.getFullYear();
+        calendarMonth = newDate.getMonth();
+        renderCalendar();
+    }
+    
+    // Arsip
+    function archiveDay() {
+        let doneTasks = state.tasks.filter(t=>t.done);
+        let reflection = document.getElementById('reflection').value;
+        if(doneTasks.length===0 && !reflection.trim()) return alert("Tidak ada tugas selesai atau refleksi");
+        state.archives.unshift({ id:Date.now(), date:new Date().toLocaleDateString('id-ID'), tasks:doneTasks.map(t=>({text:t.text})), reflection:reflection||"Tanpa refleksi", mood:state.currentMood||"N/A", water:state.water });
+        if(confirm("Arsip tersimpan! Reset checklist & air & mood?")) { 
+            state.tasks.forEach(t=>t.done=false); state.water=0; state.currentMood=""; document.getElementById('reflection').value=''; save(); 
+        } else save();
+        renderArchives();
+    }
+    function renderArchives() { 
+        let search = document.getElementById('search-archive')?.value.toLowerCase()||''; 
+        let filtered = state.archives.filter(a=>a.date.toLowerCase().includes(search)||a.reflection.toLowerCase().includes(search)); 
+        let container = document.getElementById('full-archive-list'); 
+        if(container) container.innerHTML = filtered.map(a=>`<div style="background:white;border-radius:20px;padding:16px;border-left:5px solid var(--gold-color);margin-bottom:12px;"><div><strong>📅 ${a.date}</strong> | Mood: ${a.mood} | 💧 ${a.water} gelas</div><div>Tugas selesai: ${a.tasks.map(t=>t.text).join(', ') || '-'}</div><div>Refleksi: ${a.reflection.substring(0,80)}</div><button class="btn-outline btn-sm" onclick="deleteArchive(${a.id})">Hapus</button></div>`).join(''); 
+    }
+    function deleteArchive(id) { if(confirm("Hapus arsip?")) { state.archives = state.archives.filter(a=>a.id!==id); save(); renderArchives(); } }
+    
+    // Export/Import
+    function exportDailyTasks() { let blob = new Blob([JSON.stringify({tasks:state.tasks},null,2)],{type:"application/json"}); let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`tasks_${new Date().toISOString().slice(0,10)}.json`; a.click(); }
+    function importTasks(event) { let file=event.target.files[0]; if(!file) return; let reader=new FileReader(); reader.onload=e=>{try{let data=JSON.parse(e.target.result); if(data.tasks) state.tasks=data.tasks; save(); alert("Import berhasil");}catch(err){alert("Gagal import")}}; reader.readAsText(file); }
+    function exportFullData() { let blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"}); let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`full_backup.json`; a.click(); }
+    function restoreFullData(event) { let file=event.target.files[0]; let reader=new FileReader(); reader.onload=e=>{try{let imported=JSON.parse(e.target.result); if(imported.tasks !== undefined) state = imported; save(); location.reload();}catch(err){alert("Backup rusak")}}; reader.readAsText(file); }
+    
+    // Pomodoro Timer dengan sound looping panjang sampai popup di-close
+    function stopTimer() {
+        if(timerId) { clearInterval(timerId); timerId = null; }
+    }
+    
+    function startTimer() {
+        if(timerId) return;
+        let btn = document.getElementById('timer-btn');
+        timerId = setInterval(() => { 
+            if(timeLeft <= 0) { 
+                stopTimer();
+                document.getElementById('timer-btn').innerText = "Start";
+                // Mulai alarm looping panjang
+                playLongBeep();
+                
+                // Tampilkan confirm blocking, alarm akan terus berbunyi sampai user klik OK
+                let userConfirmed = confirm("⏰ Waktu Pomodoro selesai! Tekan OK untuk menghentikan alarm.");
+                if(userConfirmed) {
+                    stopAllAlarms();
+                    setDuration(currentMinutes);
+                } else {
+                    // (Seharusnya tidak sampai sini karena confirm blocking)
+                    stopAllAlarms();
+                    setDuration(currentMinutes);
+                }
+            } else { 
+                timeLeft--; 
+                updateTimerDisplay(); 
+            }
+        }, 1000);
+    }
+    
+    function toggleTimer() {
+        let btn = document.getElementById('timer-btn');
+        if(timerId) {
+            stopTimer();
+            btn.innerText = "Start";
+        } else {
+            if(timeLeft <= 0) {
+                setDuration(currentMinutes);
+            }
+            startTimer();
+            btn.innerText = "Pause";
+        }
+    }
+    
+    function resetTimer() {
+        stopTimer();
+        stopAllAlarms(); // hentikan alarm jika sedang berbunyi
+        setDuration(currentMinutes);
+        document.getElementById('timer-btn').innerText = "Start";
+    }
+    
+    function setDuration(minutes) {
+        currentMinutes = minutes;
+        timeLeft = minutes * 60;
+        updateTimerDisplay();
+        document.querySelectorAll('.dur-btn').forEach(btn => {
+            let mins = parseInt(btn.getAttribute('data-minutes'));
+            if(mins === minutes) btn.classList.add('active-dur');
+            else btn.classList.remove('active-dur');
+        });
+    }
+    
+    function updateTimerDisplay() { 
+        let m = Math.floor(timeLeft / 60), s = timeLeft % 60; 
+        document.getElementById('timer-val').innerText = `${m}:${s < 10 ? '0' + s : s}`; 
+    }
+    
+    document.querySelectorAll('.dur-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            let mins = parseInt(btn.getAttribute('data-minutes'));
+            stopTimer();
+            stopAllAlarms();
+            setDuration(mins);
+            document.getElementById('timer-btn').innerText = "Start";
+        });
+    });
+    document.getElementById('timer-btn').onclick = toggleTimer;
+    document.getElementById('reset-timer-btn').onclick = resetTimer;
+    
+    function escapeHtml(str) { return str.replace(/[&<>]/g, function(m){if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;}); }
+    function showPage(id, el) { 
+        document.querySelectorAll('.container').forEach(c=>c.classList.remove('active')); 
+        document.querySelectorAll('.nav-link').forEach(n=>n.classList.remove('active')); 
+        document.getElementById(id).classList.add('active'); el.classList.add('active'); 
+        if(id==='calendar-page') { renderCalendar(); renderArchives(); } 
+    }
+    function updateClock() { let now=new Date(); document.getElementById('real-clock').innerText=now.toLocaleTimeString('id-ID',{hour12:false}); document.getElementById('real-date').innerText=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
+    setInterval(updateClock,1000); updateClock();
+    document.getElementById('notes').addEventListener('input',(e)=>{ state.notes=e.target.value; save(); });
+    
+    document.getElementById('prev-month').onclick = () => changeMonth(-1);
+    document.getElementById('next-month').onclick = () => changeMonth(1);
+    
+    setDuration(30);
+    renderAll();
+</script>
+</body>
+</html>
